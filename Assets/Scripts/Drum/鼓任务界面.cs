@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 namespace Drum
@@ -9,12 +10,14 @@ namespace Drum
     /// </summary>
     [DefaultExecutionOrder(-30)]
     [DisallowMultipleComponent]
-    public class DrumMissionHud : MonoBehaviour
+    public class 鼓任务界面 : MonoBehaviour
     {
         const string UiRootName = "DrumMissionHUD_Root";
 
-        [SerializeField] DrumMissionController mission;
-        [SerializeField] bool createUiIfMissing = true;
+        [SerializeField, FormerlySerializedAs("mission")]
+        鼓任务控制器 任务控制器;
+        [SerializeField, FormerlySerializedAs("createUiIfMissing")]
+        bool 缺失时自动创建界面 = true;
 
         TMP_Text _timeText;
         Text _scorePrefixText;
@@ -24,24 +27,24 @@ namespace Drum
 
         void Awake()
         {
-            if (mission == null)
-                mission = GetComponent<DrumMissionController>();
-            if (mission == null)
-                mission = FindObjectOfType<DrumMissionController>();
-            if (createUiIfMissing && mission != null)
+            if (任务控制器 == null)
+                任务控制器 = GetComponent<鼓任务控制器>();
+            if (任务控制器 == null)
+                任务控制器 = FindObjectOfType<鼓任务控制器>();
+            if (缺失时自动创建界面 && 任务控制器 != null)
                 EnsureUi();
         }
 
         void OnEnable()
         {
-            if (mission != null)
-                mission.OnStateChanged += RefreshStaticTexts;
+            if (任务控制器 != null)
+                任务控制器.状态已改变 += RefreshStaticTexts;
         }
 
         void OnDisable()
         {
-            if (mission != null)
-                mission.OnStateChanged -= RefreshStaticTexts;
+            if (任务控制器 != null)
+                任务控制器.状态已改变 -= RefreshStaticTexts;
         }
 
         void Start()
@@ -51,34 +54,34 @@ namespace Drum
 
         void Update()
         {
-            if (mission == null)
+            if (任务控制器 == null)
                 return;
             if (_timeText != null)
-                _timeText.text = FormatTime(mission.TimeRemaining);
+                _timeText.text = FormatTime(任务控制器.剩余时间);
             if (_promptCountTmp != null)
             {
-                var digits = mission.CurrentPromptCountDigitsOrNull;
+                var digits = 任务控制器.当前提示数量或空;
                 _promptCountTmp.text = digits ?? string.Empty;
             }
         }
 
         void RefreshStaticTexts()
         {
-            if (mission == null)
+            if (任务控制器 == null)
                 return;
             if (_scorePrefixText != null)
                 _scorePrefixText.text = "分数：";
             if (_scoreValueText != null)
-                _scoreValueText.text = mission.Score.ToString();
+                _scoreValueText.text = 任务控制器.分数.ToString();
             if (_promptPrefixText != null)
-                _promptPrefixText.text = mission.CurrentPromptPrefixForHud;
+                _promptPrefixText.text = 任务控制器.当前提示前缀;
             if (_promptCountTmp != null)
             {
-                var digits = mission.CurrentPromptCountDigitsOrNull;
+                var digits = 任务控制器.当前提示数量或空;
                 _promptCountTmp.text = digits ?? string.Empty;
             }
             if (_timeText != null)
-                _timeText.text = FormatTime(mission.TimeRemaining);
+                _timeText.text = FormatTime(任务控制器.剩余时间);
         }
 
         static string FormatTime(float seconds)
@@ -106,14 +109,14 @@ namespace Drum
             var legacyFont = LoadLegacyFont();
             if (legacyFont == null)
             {
-                Debug.LogError("[DrumMissionHud] 无法加载内置 Legacy 字体，HUD 未创建。");
+                Debug.LogError("[鼓任务界面] 无法加载内置 Legacy 字体，HUD 未创建。");
                 return;
             }
 
             var tmpFont = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
             if (tmpFont == null)
             {
-                Debug.LogError("[DrumMissionHud] 未找到 TMP 数字字体 (LiberationSans SDF)，HUD 未创建。");
+                Debug.LogError("[鼓任务界面] 未找到 TMP 数字字体 (LiberationSans SDF)，HUD 未创建。");
                 return;
             }
 
@@ -133,7 +136,7 @@ namespace Drum
             var rt = root.GetComponent<RectTransform>();
             if (rt == null)
             {
-                Debug.LogError("[DrumMissionHud] 根节点缺少 RectTransform，已中止 HUD 创建。");
+                Debug.LogError("[鼓任务界面] 根节点缺少 RectTransform，已中止 HUD 创建。");
                 Destroy(root);
                 return;
             }

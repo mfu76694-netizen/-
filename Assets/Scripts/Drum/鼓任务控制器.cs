@@ -1,20 +1,24 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace Drum
 {
     /// <summary>
-    /// 任务进度、倒计时、点对/点错；与 <see cref="DrumSurfaceItemSpawner"/> 同物体挂载。
-    /// 先于 Spawner 执行，以便生成时可用展开后的任务步。
+    /// 任务进度、倒计时、点对/点错；与 <see cref="圆柱表面物体生成器"/> 同物体挂载。
+    /// 先于生成器执行，以便生成时可用展开后的任务步。
     /// </summary>
     [DefaultExecutionOrder(-60)]
     [DisallowMultipleComponent]
-    public class DrumMissionController : MonoBehaviour
+    public class 鼓任务控制器 : MonoBehaviour
     {
-        [SerializeField] DrumGameRules rules;
-        [SerializeField] DrumItemCatalog catalog;
-        [SerializeField] DrumSurfaceItemSpawner spawner;
+        [SerializeField, FormerlySerializedAs("rules")]
+        DrumGameRules 游戏规则;
+        [SerializeField, FormerlySerializedAs("catalog")]
+        DrumItemCatalog 物品目录;
+        [SerializeField, FormerlySerializedAs("spawner")]
+        圆柱表面物体生成器 表面生成器;
 
         readonly List<DrumMissionStep> _runtimeSteps = new List<DrumMissionStep>();
 
@@ -25,63 +29,63 @@ namespace Drum
         bool _spawnNotified;
         bool _sessionStarted;
 
-        public int Score => _score;
-        public float TimeRemaining => _timeLeft;
-        public int CurrentStepIndex => _stepIndex;
-        public int RemainingThisStep => _remainingThisStep;
-        public IReadOnlyList<DrumMissionStep> RuntimeSteps => _runtimeSteps;
+        public int 分数 => _score;
+        public float 剩余时间 => _timeLeft;
+        public int 当前步骤下标 => _stepIndex;
+        public int 本步剩余数量 => _remainingThisStep;
+        public IReadOnlyList<DrumMissionStep> 运行时步骤列表 => _runtimeSteps;
 
-        public bool IsAllStepsComplete => _runtimeSteps.Count > 0 && _stepIndex >= _runtimeSteps.Count;
+        public bool 是否所有步骤完成 => _runtimeSteps.Count > 0 && _stepIndex >= _runtimeSteps.Count;
 
         /// <summary>
-        /// 清场：场上无拾取物，或本关正确点击数已达 Spawn Count（避免 Destroy 当帧仍被计数导致的误判）。
+        /// 清场：场上无拾取物，或本关正确点击数已达生成总数（避免 Destroy 当帧仍被计数导致的误判）。
         /// </summary>
-        public bool IsLevelComplete =>
-            _sessionStarted && rules != null && _runtimeSteps.Count > 0 && IsAllStepsComplete &&
+        public bool 是否关卡完成 =>
+            _sessionStarted && 游戏规则 != null && _runtimeSteps.Count > 0 && 是否所有步骤完成 &&
             (CountPickablesOnDrum() == 0 ||
-             (spawner != null && _score >= spawner.SpawnCount));
+             (表面生成器 != null && _score >= 表面生成器.生成总数));
 
-        public bool IsTimeUp => _sessionStarted && rules != null && _timeLeft <= 0f;
+        public bool 是否时间到 => _sessionStarted && 游戏规则 != null && _timeLeft <= 0f;
 
-        public string CurrentPromptText => BuildPromptText();
+        public string 当前提示全文 => BuildPromptText();
 
         /// <summary>HUD：Legacy 文本（关卡完成/时间到/异常提示，或「请找到…物品 x 」前缀）。</summary>
-        public string CurrentPromptPrefixForHud => BuildPromptPrefixForHud();
+        public string 当前提示前缀 => BuildPromptPrefixForHud();
 
         /// <summary>HUD：TMP 纯数字；非进行态返回 null 表示不显示数量。</summary>
-        public string CurrentPromptCountDigitsOrNull => BuildPromptCountDigitsOrNull();
+        public string 当前提示数量或空 => BuildPromptCountDigitsOrNull();
 
-        public event Action OnStateChanged;
+        public event Action 状态已改变;
 
         void Awake()
         {
-            if (spawner == null)
-                spawner = GetComponent<DrumSurfaceItemSpawner>();
+            if (表面生成器 == null)
+                表面生成器 = GetComponent<圆柱表面物体生成器>();
             RebuildRuntimeSteps();
         }
 
         void RebuildRuntimeSteps()
         {
             _runtimeSteps.Clear();
-            if (rules == null || spawner == null)
+            if (游戏规则 == null || 表面生成器 == null)
                 return;
-            _runtimeSteps.AddRange(rules.BuildRuntimeMissionSteps(spawner.SpawnCount));
+            _runtimeSteps.AddRange(游戏规则.BuildRuntimeMissionSteps(表面生成器.生成总数));
         }
 
         void Start()
         {
             _sessionStarted = true;
-            if (rules == null)
+            if (游戏规则 == null)
             {
-                Debug.LogWarning("[DrumMissionController] 未配置 DrumGameRules，任务系统关闭。");
+                Debug.LogWarning("[鼓任务控制器] 未配置游戏规则，任务系统关闭。");
                 return;
             }
 
             RebuildRuntimeSteps();
-            if (_runtimeSteps.Count == 0 && spawner != null && spawner.SpawnCount > 0)
-                Debug.LogWarning("[DrumMissionController] 无有效任务步：请检查 DrumGameRules.eliminatePerStep、missionTagCycle。");
+            if (_runtimeSteps.Count == 0 && 表面生成器 != null && 表面生成器.生成总数 > 0)
+                Debug.LogWarning("[鼓任务控制器] 无有效任务步：请检查 DrumGameRules.eliminatePerStep、missionTagCycle。");
 
-            _timeLeft = Mathf.Max(0f, rules.roundSeconds);
+            _timeLeft = Mathf.Max(0f, 游戏规则.roundSeconds);
             _stepIndex = 0;
             _score = 0;
             _remainingThisStep = _runtimeSteps.Count > 0
@@ -92,9 +96,9 @@ namespace Drum
 
         void Update()
         {
-            if (rules == null || _runtimeSteps.Count == 0)
+            if (游戏规则 == null || _runtimeSteps.Count == 0)
                 return;
-            if (IsLevelComplete || IsTimeUp)
+            if (是否关卡完成 || 是否时间到)
                 return;
 
             var prev = _timeLeft;
@@ -105,24 +109,24 @@ namespace Drum
                 RaiseChanged();
         }
 
-        public void NotifySpawnFinished()
+        public void 通知生成结束()
         {
             if (_spawnNotified)
                 return;
             _spawnNotified = true;
-            if (rules == null || _runtimeSteps.Count == 0)
+            if (游戏规则 == null || _runtimeSteps.Count == 0)
                 return;
             ValidateMissionSpawnCount();
             RaiseChanged();
         }
 
-        public bool TryGetMissionSpawnDefinitions(out List<DrumItemDefinition> defs)
+        public bool 尝试获取任务生成物定义(out List<DrumItemDefinition> defs)
         {
             defs = null;
-            if (rules == null || catalog == null || catalog.definitions == null || spawner == null)
+            if (游戏规则 == null || 物品目录 == null || 物品目录.definitions == null || 表面生成器 == null)
                 return false;
 
-            var n = spawner.SpawnCount;
+            var n = 表面生成器.生成总数;
             if (n < 1)
             {
                 defs = new List<DrumItemDefinition>();
@@ -157,22 +161,22 @@ namespace Drum
 
         void ValidateMissionSpawnCount()
         {
-            if (spawner == null)
+            if (表面生成器 == null)
                 return;
-            var expected = spawner.SpawnCount;
+            var expected = 表面生成器.生成总数;
             var actual = CountPickablesOnDrum();
             if (expected != actual)
                 Debug.LogWarning(
-                    $"[DrumMissionController] 场上可拾取物数量与 Spawn Count 不一致：期望 {expected}，场上 {actual}。");
+                    $"[鼓任务控制器] 场上可拾取物数量与生成总数不一致：期望 {expected}，场上 {actual}。");
         }
 
         DrumItemDefinition FindDefinitionForTag(string tag)
         {
-            if (catalog == null || catalog.definitions == null || string.IsNullOrEmpty(tag))
+            if (物品目录 == null || 物品目录.definitions == null || string.IsNullOrEmpty(tag))
                 return null;
-            for (var i = 0; i < catalog.definitions.Count; i++)
+            for (var i = 0; i < 物品目录.definitions.Count; i++)
             {
-                var d = catalog.definitions[i];
+                var d = 物品目录.definitions[i];
                 if (d != null && d.MatchesTag(tag))
                     return d;
             }
@@ -182,24 +186,24 @@ namespace Drum
 
         int CountPickablesOnDrum()
         {
-            var root = spawner != null ? spawner.DrumRootTransform : null;
+            var root = 表面生成器 != null ? 表面生成器.圆柱根节点 : null;
             if (root == null)
                 return 0;
             return root.GetComponentsInChildren<DrumPickableItem>(true).Length;
         }
 
-        public void TryHandlePick(DrumPickableItem pick)
+        public void 尝试处理拾取(DrumPickableItem pick)
         {
             if (pick == null)
                 return;
 
-            if (rules == null || _runtimeSteps.Count == 0)
+            if (游戏规则 == null || _runtimeSteps.Count == 0)
             {
                 pick.RemoveFromPlay();
                 return;
             }
 
-            if (IsTimeUp || IsLevelComplete)
+            if (是否时间到 || 是否关卡完成)
                 return;
 
             var step = _runtimeSteps[_stepIndex];
@@ -221,7 +225,7 @@ namespace Drum
                 return;
             }
 
-            _timeLeft -= Mathf.Max(0f, rules.wrongPenaltySeconds);
+            _timeLeft -= Mathf.Max(0f, 游戏规则.wrongPenaltySeconds);
             if (_timeLeft < 0f)
                 _timeLeft = 0f;
             RaiseChanged();
@@ -240,26 +244,26 @@ namespace Drum
         {
             if (!_sessionStarted)
                 return string.Empty;
-            if (rules == null || _runtimeSteps.Count == 0)
+            if (游戏规则 == null || _runtimeSteps.Count == 0)
                 return string.Empty;
-            if (IsLevelComplete)
+            if (是否关卡完成)
                 return "关卡完成";
-            if (IsTimeUp)
+            if (是否时间到)
                 return "时间到";
-            if (IsAllStepsComplete && CountPickablesOnDrum() > 0 &&
-                (spawner == null || _score < spawner.SpawnCount))
+            if (是否所有步骤完成 && CountPickablesOnDrum() > 0 &&
+                (表面生成器 == null || _score < 表面生成器.生成总数))
                 return "任务步已完成，但未清场（请检查生成逻辑）";
 
             var step = _runtimeSteps[_stepIndex];
             var name = ResolveDisplayName(step);
             string core;
-            if (string.IsNullOrEmpty(rules.taskFormat))
+            if (string.IsNullOrEmpty(游戏规则.taskFormat))
                 core = name;
             else
             {
                 try
                 {
-                    core = string.Format(rules.taskFormat, name);
+                    core = string.Format(游戏规则.taskFormat, name);
                 }
                 catch (FormatException)
                 {
@@ -272,12 +276,12 @@ namespace Drum
 
         string BuildPromptCountDigitsOrNull()
         {
-            if (!_sessionStarted || rules == null || _runtimeSteps.Count == 0)
+            if (!_sessionStarted || 游戏规则 == null || _runtimeSteps.Count == 0)
                 return null;
-            if (IsLevelComplete || IsTimeUp)
+            if (是否关卡完成 || 是否时间到)
                 return null;
-            if (IsAllStepsComplete && CountPickablesOnDrum() > 0 &&
-                (spawner == null || _score < spawner.SpawnCount))
+            if (是否所有步骤完成 && CountPickablesOnDrum() > 0 &&
+                (表面生成器 == null || _score < 表面生成器.生成总数))
                 return null;
             return Mathf.Max(0, _remainingThisStep).ToString();
         }
@@ -286,11 +290,11 @@ namespace Drum
         {
             if (!string.IsNullOrEmpty(step.displayNameOverride))
                 return step.displayNameOverride;
-            if (catalog != null && catalog.definitions != null)
+            if (物品目录 != null && 物品目录.definitions != null)
             {
-                for (var i = 0; i < catalog.definitions.Count; i++)
+                for (var i = 0; i < 物品目录.definitions.Count; i++)
                 {
-                    var d = catalog.definitions[i];
+                    var d = 物品目录.definitions[i];
                     if (d != null && d.MatchesTag(step.targetTag))
                         return d.displayName;
                 }
@@ -301,7 +305,7 @@ namespace Drum
 
         void RaiseChanged()
         {
-            OnStateChanged?.Invoke();
+            状态已改变?.Invoke();
         }
     }
 }
