@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f551ec25891e35641b04c7678b172011, type: 3}
+  m_Name: DrumGameRules_Default
+  m_EditorClassIdentifier: 
+  roundSeconds: 60
+  wrongPenaltySeconds: 4
+  eliminatePerStep: 2
+  missionTagCycle:
+  - ring_cyan
+  - cube_red
+  - sphere_blue
+  taskFormat: "\u8BF7\u627E\u5230\u3010{0}\u3011\u7269\u54C1"
+  rotationDegreesPerPixel: 0.32
+  tapMaxDragPixels: 14
+  invertDragRotation: 0
